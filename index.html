@@ -7,8 +7,7 @@
     <title>TwinGuard - 대형 상황실 통합 관제 시스템 v5.4</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Naver Maps API V3. (Replaced with static image demo per user request) -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@400;600;700&display=swap');
@@ -130,7 +129,6 @@
         #map {
             height: 100%;
             width: 100%;
-            filter: invert(90%) hue-rotate(180deg) brightness(0.8);
         }
 
         .custom-scrollbar::-webkit-scrollbar {
@@ -179,80 +177,39 @@
             </div>
         </header>
 
-        <!-- Row 2, Col 1: PTT & Comm Control -->
-        <div class="flex flex-col gap-[8px] h-full overflow-hidden">
-            <!-- PTT List -->
-            <aside class="glass-panel overflow-hidden flex flex-col flex-1">
-                <div class="panel-header">
-                    <span>채널 목록 및 무전 현황</span>
-                    <i data-lucide="mic" class="w-3 h-3 text-blue-400"></i>
+        <!-- Row 2, Col 1 & 2: Naver Map (Demo Image) -->
+        <main class="col-span-2 glass-panel flex flex-col h-full overflow-hidden relative">
+            <div class="panel-header">
+                <span class="flex items-center gap-1.5"><i data-lucide="map" class="w-3.5 h-3.5 text-blue-400"></i> 광역
+                    관제 지도 (Naver) - 통합 모니터링 (Demo)</span>
+                <div class="flex items-center gap-2">
+                    <span class="text-[9px] bg-slate-500/20 text-slate-300 px-1 rounded border border-slate-500/20">정적
+                        데모 모드</span>
+                    <i data-lucide="maximize-2"
+                        class="w-3 h-3 text-slate-500 hover:text-white transition-colors cursor-pointer"></i>
                 </div>
-                <div class="flex-1 overflow-y-auto custom-scrollbar p-2 space-y-1" id="ptt-list">
-                    <!-- JS Populated -->
-                </div>
-            </aside>
-
-            <!-- Field Communication Control -->
-            <section class="glass-panel flex-none flex flex-col">
-                <div class="panel-header">
-                    <span class="flex items-center gap-1.5"><i data-lucide="headset"
-                            class="w-3 h-3 text-emerald-400"></i> 현장 통신 제어</span>
-                </div>
-                <div class="p-2 flex flex-col gap-[6px]">
-                    <!-- PTT Button -->
-                    <button
-                        class="w-full bg-emerald-600/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-400 py-3 rounded-lg font-bold flex flex-col items-center justify-center gap-1 transition-all group shadow-[0_0_10px_rgba(16,185,129,0.1)] active:scale-[0.98]">
-                        <i data-lucide="mic" class="w-5 h-5 group-hover:scale-110 transition-transform"></i>
-                        <span class="text-[10px] tracking-wide">음성 무전 송신 <span
-                                class="font-normal opacity-70">(PTT)</span></span>
-                    </button>
-
-                    <div class="flex gap-[6px]">
-                        <!-- Video Share -->
-                        <button
-                            class="flex-1 bg-slate-800/80 hover:bg-slate-700 border border-slate-600 text-slate-200 py-2.5 rounded flex flex-col items-center justify-center gap-1 transition-all active:scale-[0.98]">
-                            <i data-lucide="video" class="w-4 h-4 text-blue-400"></i>
-                            <span class="text-[8px] font-bold">영상공유 시작</span>
-                        </button>
-                        <!-- Record -->
-                        <button
-                            class="flex-1 bg-red-950/40 hover:bg-red-950/60 border border-red-500/30 text-red-300 py-2.5 rounded flex flex-col items-center justify-center gap-1 transition-all active:scale-[0.98] group">
-                            <i data-lucide="circle"
-                                class="w-4 h-4 text-red-500 fill-red-500 group-hover:animate-pulse"></i>
-                            <span class="text-[8px] font-bold">통합 녹화 시작</span>
-                        </button>
-                    </div>
-                </div>
-            </section>
-        </div>
-
-        <!-- Row 2, Col 2: Digital Twin -->
-        <main class="glass-panel relative overflow-hidden flex flex-col">
-            <div
-                class="absolute top-4 left-4 z-10 bg-black/60 px-3 py-1.5 rounded-lg border border-white/10 backdrop-blur">
-                <div class="text-[9px] font-bold text-blue-400 uppercase tracking-widest mb-0.5">Spatial Awareness</div>
-                <div class="text-xs font-bold">수원 화성 성곽 통합 디지털 트윈 (메인)</div>
             </div>
-            <div id="digital-twin-viewport" class="flex-1"></div>
+            <div class="flex-1 relative min-h-0 bg-[#070b14] flex items-center justify-center p-0">
+                <img src="./naver-map-demo.png" alt="Naver Map Demo" class="w-full h-full object-cover z-10 relative"
+                    onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <div
+                    class="hidden flex-col items-center justify-center text-slate-500 text-[11px] gap-2 p-4 text-center w-full h-full absolute inset-0 z-0">
+                    <i data-lucide="map" class="w-8 h-8 text-slate-600"></i>
+                    <p>업로드해주신 지도 이미지를 같은 폴더에<br><b class="text-blue-400 font-mono">naver-map-demo.png</b> 파일로
+                        저장하면<br>이곳에 나타납니다.</p>
+                </div>
+            </div>
         </main>
 
-        <!-- Row 2, Col 3: 16CH Video / Map -->
-        <aside class="glass-panel flex flex-col overflow-hidden">
-            <div class="panel-header">
-                <span>영상/음성공유 (16CH)</span>
-                <span class="text-red-500 font-bold animate-pulse">● LIVE</span>
-            </div>
-            <div class="p-1 video-grid-16 flex-none" id="video-grid">
-                <!-- JS Populated -->
-            </div>
-
-            <!-- Map -->
-            <div class="panel-header border-t border-slate-700 mt-2">
-                <span>광역 관제 지도 (OSM)</span>
-                <i data-lucide="maximize-2" class="w-3 h-3 text-slate-500"></i>
-            </div>
-            <div class="flex-1 relative min-h-0 bg-black rounded-b overflow-hidden">
-                <div id="map" class="absolute inset-0"></div>
+        <!-- Row 2, Col 3: Digital Twin (Demo Image) -->
+        <aside
+            class="glass-panel h-full overflow-hidden relative bg-[#070b14] flex flex-col items-center justify-center p-0 border border-slate-700">
+            <img src="./twin-demo.png" alt="Digital Twin Demo UI" class="w-full h-full object-cover z-10 relative"
+                onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+            <div
+                class="hidden flex-col items-center justify-center text-slate-500 text-[11px] gap-2 p-4 text-center w-full h-full absolute inset-0 z-0">
+                <i data-lucide="image" class="w-8 h-8 text-slate-600"></i>
+                <p>업로드해주신 이미지를 같은 폴더에<br><b class="text-blue-400 font-mono">twin-demo.png</b> 파일로 저장하면<br>이곳에 나타납니다.</p>
             </div>
         </aside>
 
@@ -983,102 +940,13 @@
         setInterval(updateClock, 1000);
         updateClock();
 
-        // 2. 16CH Video Grid
-        const videoGrid = document.getElementById('video-grid');
-        for (let i = 1; i <= 16; i++) {
-            const div = document.createElement('div');
-            div.className = "video-box";
-            div.innerHTML = `<span class="video-tag">CH ${String(i).padStart(2, '0')}</span>`;
-            videoGrid.appendChild(div);
-        }
+        // (Legacy video-grid and ptt-list removed as per user request)
 
-        // 3. PTT Channels
-        const pttList = document.getElementById('ptt-list');
-        const pttData = [
-            { name: "종합상황실 (메인)", id: "HQ-01", active: true },
-            { name: "수원시 장안구 상황반", id: "JA-01", active: false },
-            { name: "수질하천과 현장대응팀", id: "RIVER-02", active: true },
-            { name: "건설정책과 긴급반", id: "CONST-04", active: false },
-            { name: "스마트도시 관제팀", id: "SMART-01", active: false },
-            { name: "경기소방 지원 채널", id: "FIRE-119", active: false }
-        ];
-        pttData.forEach(ch => {
-            const div = document.createElement('div');
-            div.className = `flex justify-between items-center p-2 rounded transition-colors cursor-pointer ${ch.active ? 'bg-blue-600/20 border border-blue-500/30' : 'bg-slate-800/40 border border-slate-700/50'}`;
-            div.innerHTML = `
-            <div class="flex items-center gap-2">
-                <i data-lucide="${ch.active ? 'mic' : 'mic-off'}" class="w-3 h-3 ${ch.active ? 'text-blue-400' : 'text-slate-600'}"></i>
-                <div class="text-[10px] font-bold">${ch.name}</div>
-            </div>
-            <span class="text-[8px] opacity-40 font-mono">${ch.id}</span>
-        `;
-            pttList.appendChild(div);
-        });
+        // 4. Three.js Digital Twin (Replaced with static image demo)
 
-        // 4. Three.js Digital Twin
-        function initThree() {
-            const container = document.getElementById('digital-twin-viewport');
-            const scene = new THREE.Scene();
-            scene.background = new THREE.Color(0x020617);
-            const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1500);
-            const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-            renderer.setSize(container.clientWidth, container.clientHeight);
-            container.appendChild(renderer.domElement);
-
-            const grid = new THREE.GridHelper(1000, 50, 0x1e293b, 0x0f172a);
-            scene.add(grid);
-
-            const city = new THREE.Group();
-            for (let i = 0; i < 200; i++) {
-                const h = Math.random() * 25 + 3;
-                const w = Math.random() * 6 + 4;
-                const geo = new THREE.BoxGeometry(w, h, w);
-                const mat = new THREE.MeshPhongMaterial({
-                    color: 0x1e40af,
-                    emissive: 0x1d4ed8,
-                    emissiveIntensity: 0.1,
-                    transparent: true,
-                    opacity: 0.8
-                });
-                const b = new THREE.Mesh(geo, mat);
-                b.position.set((Math.random() - 0.5) * 600, h / 2, (Math.random() - 0.5) * 600);
-                city.add(b);
-            }
-            scene.add(city);
-            scene.add(new THREE.AmbientLight(0xffffff, 0.6));
-            const light = new THREE.DirectionalLight(0x3b82f6, 1);
-            light.position.set(50, 100, 50);
-            scene.add(light);
-
-            camera.position.set(200, 150, 200);
-            camera.lookAt(0, 0, 0);
-
-            function animate() {
-                requestAnimationFrame(animate);
-                city.rotation.y += 0.0003;
-                renderer.render(scene, camera);
-            }
-            animate();
-
-            window.addEventListener('resize', () => {
-                camera.aspect = container.clientWidth / container.clientHeight;
-                camera.updateProjectionMatrix();
-                renderer.setSize(container.clientWidth, container.clientHeight);
-            });
-        }
-
-        // 5. Map
-        function initMap() {
-            const map = L.map('map', { zoomControl: false }).setView([37.2845, 127.011], 14);
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
-            L.circleMarker([37.2845, 127.011], { radius: 8, color: '#ef4444', fillOpacity: 0.8, weight: 2 }).addTo(map).bindPopup("수원 화성 상황 구역");
-
-            setTimeout(() => { map.invalidateSize(); }, 200);
-        }
+        // 5. Map (Naver API replaced with static image demo per user request)
 
         window.onload = function () {
-            initThree();
-            initMap();
             lucide.createIcons();
         };
     </script>
