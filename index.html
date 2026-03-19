@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TwinGuard - 대형 상황실 통합 관제 시스템 v5.4</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@400;600;700&display=swap');
+
+        :root {
+            --tg-bg: #020617;
+            --tg-panel: rgba(15, 23, 42, 0.9);
+            --tg-border: rgba(255, 255, 255, 0.1);
+            --tg-accent: #3b82f6;
+        }
+
+        body {
+            font-family: 'Pretendard', sans-serif;
+            background-color: var(--tg-bg);
+            color: #f8fafc;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        /* 10m+ Video Wall Optimized Layout */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 300px 1fr 450px;
+            grid-template-rows: 50px 1fr 340px;
+            height: 100vh;
+            gap: 8px;
+            padding: 8px;
+        }
+
+        .glass-panel {
+            background: var(--tg-panel);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--tg-border);
+            border-radius: 4px;
+        }
+
+        .panel-header {
+            background: rgba(30, 41, 59, 0.8);
+            border-bottom: 1px solid var(--tg-border);
+            padding: 6px 12px;
+            font-size: 11px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        /* Bottom Control 5-Column Layout */
+        .bottom-control-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            height: 100%;
+        }
+
+        /* Video Grid */
+        .video-grid-16 {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1px;
+            background: #000;
+        }
+
+        .video-box {
+            background: #111;
+            aspect-ratio: 16/9;
+            border: 1px solid #222;
+            position: relative;
+        }
+
+        .video-tag {
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            font-size: 8px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 0 4px;
+            color: #94a3b8;
+        }
+
+        /* Mini Components */
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .bg-ok {
+            background: #10b981;
+            box-shadow: 0 0 8px #10b981;
+        }
+
+        .bg-warn {
+            background: #f59e0b;
+            box-shadow: 0 0 8px #f59e0b;
+        }
+
+        .bg-danger {
+            background: #ef4444;
+            box-shadow: 0 0 8px #ef4444;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.4;
+            }
+
+            100% {
+                opacity: 1;
+            }
+        }
+
+        #map {
+            height: 100%;
+            width: 100%;
+            filter: invert(90%) hue-rotate(180deg) brightness(0.8);
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 10px;
+        }
+
+        /* System Card Inside Bottom Panels */
+        .system-card {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            font-size: 11px;
+        }
+
+        .system-content {
+            flex: 1;
+            padding: 10px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="dashboard-grid">
+        <!-- Header -->
+        <header class="col-span-3 glass-panel flex justify-between items-center px-6">
+            <div class="flex items-center gap-4">
+                <div class="bg-blue-600 px-2 py-1 rounded font-black text-sm italic">TG</div>
+                <h1 class="text-lg font-bold tracking-tight">재난 통합 관제 상황실 <span
+                        class="text-blue-400 font-normal ml-2 text-xs">DISASTER COMMAND CENTER v5.4</span></h1>
+            </div>
+            <div class="flex items-center gap-8 text-[11px] font-mono text-slate-400">
+                <div class="flex gap-4 border-r border-slate-700 pr-8">
+                    <span class="flex items-center gap-2"><span class="status-dot bg-ok"></span> SYSTEM
+                        OPERATIONAL</span>
+                    <span>DATA LOAD: <span class="text-blue-400">35%</span></span>
+                </div>
+                <div id="clock" class="text-blue-300 font-bold text-sm tracking-widest">2026-03-19 11:53:02</div>
+            </div>
+        </header>
+
+        <!-- Row 2, Col 1: PTT & Comm Control -->
+        <div class="flex flex-col gap-[8px] h-full overflow-hidden">
+            <!-- PTT List -->
+            <aside class="glass-panel overflow-hidden flex flex-col flex-1">
+                <div class="panel-header">
+                    <span>채널 목록 및 무전 현황</span>
+                    <i data-lucide="mic" class="w-3 h-3 text-blue-400"></i>
+                </div>
+                <div class="flex-1 overflow-y-auto custom-scrollbar p-2 space-y-1" id="ptt-list">
+                    <!-- JS Populated -->
+                </div>
+            </aside>
+
+            <!-- Field Communication Control -->
+            <section class="glass-panel flex-none flex flex-col">
+                <div class="panel-header">
+                    <span class="flex items-center gap-1.5"><i data-lucide="headset"
+                            class="w-3 h-3 text-emerald-400"></i> 현장 통신 제어</span>
+                </div>
+                <div class="p-2 flex flex-col gap-[6px]">
+                    <!-- PTT Button -->
+                    <button
+                        class="w-full bg-emerald-600/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-400 py-3 rounded-lg font-bold flex flex-col items-center justify-center gap-1 transition-all group shadow-[0_0_10px_rgba(16,185,129,0.1)] active:scale-[0.98]">
+                        <i data-lucide="mic" class="w-5 h-5 group-hover:scale-110 transition-transform"></i>
+                        <span class="text-[10px] tracking-wide">음성 무전 송신 <span
+                                class="font-normal opacity-70">(PTT)</span></span>
+                    </button>
+
+                    <div class="flex gap-[6px]">
+                        <!-- Video Share -->
+                        <button
+                            class="flex-1 bg-slate-800/80 hover:bg-slate-700 border border-slate-600 text-slate-200 py-2.5 rounded flex flex-col items-center justify-center gap-1 transition-all active:scale-[0.98]">
+                            <i data-lucide="video" class="w-4 h-4 text-blue-400"></i>
+                            <span class="text-[8px] font-bold">영상공유 시작</span>
+                        </button>
+                        <!-- Record -->
+                        <button
+                            class="flex-1 bg-red-950/40 hover:bg-red-950/60 border border-red-500/30 text-red-300 py-2.5 rounded flex flex-col items-center justify-center gap-1 transition-all active:scale-[0.98] group">
+                            <i data-lucide="circle"
+                                class="w-4 h-4 text-red-500 fill-red-500 group-hover:animate-pulse"></i>
+                            <span class="text-[8px] font-bold">통합 녹화 시작</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- Row 2, Col 2: Digital Twin -->
+        <main class="glass-panel relative overflow-hidden flex flex-col">
+            <div
+                class="absolute top-4 left-4 z-10 bg-black/60 px-3 py-1.5 rounded-lg border border-white/10 backdrop-blur">
+                <div class="text-[9px] font-bold text-blue-400 uppercase tracking-widest mb-0.5">Spatial Awareness</div>
+                <div class="text-xs font-bold">수원 화성 성곽 통합 디지털 트윈 (메인)</div>
+            </div>
+            <div id="digital-twin-viewport" class="flex-1"></div>
+        </main>
+
+        <!-- Row 2, Col 3: 16CH Video / Map -->
+        <aside class="glass-panel flex flex-col overflow-hidden">
+            <div class="panel-header">
+                <span>영상/음성공유 (16CH)</span>
+                <span class="text-red-500 font-bold animate-pulse">● LIVE</span>
+            </div>
+            <div class="p-1 video-grid-16 flex-none" id="video-grid">
+                <!-- JS Populated -->
+            </div>
+
+            <!-- Map -->
+            <div class="panel-header border-t border-slate-700 mt-2">
+                <span>광역 관제 지도 (OSM)</span>
+                <i data-lucide="maximize-2" class="w-3 h-3 text-slate-500"></i>
+            </div>
+            <div class="flex-1 relative min-h-0 bg-black rounded-b overflow-hidden">
+                <div id="map" class="absolute inset-0"></div>
+            </div>
+        </aside>
+
+        <!-- Row 3: 5 Systems Grid -->
+        <footer class="col-span-3 bottom-control-grid">
+            <!-- System 1: 실시간 이벤트 목록 -->
+            <section class="glass-panel system-card">
+                <div class="panel-header">
+                    <span class="flex items-center gap-2"><i data-lucide="list-collapse"
+                            class="w-3 h-3 text-blue-400"></i> 시스템 이벤트 로그</span>
+                    <span
+                        class="text-[9px] bg-blue-500/20 text-blue-400 px-1 rounded font-bold animate-pulse">LIVE</span>
+                </div>
+                <div class="system-content custom-scrollbar p-1.5">
+                    <div class="flex flex-col gap-[3px]">
+                        <div class="flex flex-col bg-red-950/40 border-l-[3px] border-red-500 p-1.5 rounded-r">
+                            <div class="flex justify-between items-center mb-0.5">
+                                <span class="text-[8px] text-red-400 font-bold flex items-center gap-1"><i
+                                        data-lucide="alert-circle" class="w-2.5 h-2.5"></i> 긴급 제어 발령</span>
+                                <span class="text-[7px] text-slate-500 font-mono">12:20:15</span>
+                            </div>
+                            <div class="text-[9px] text-slate-200 truncate">화서 지하차도 수위 3.80m 초과 (초음파)</div>
+                        </div>
+                        <div class="flex flex-col bg-yellow-900/20 border-l-[3px] border-yellow-500 p-1.5 rounded-r">
+                            <div class="flex justify-between items-center mb-0.5">
+                                <span class="text-[8px] text-yellow-400 font-bold flex items-center gap-1"><i
+                                        data-lucide="alert-triangle" class="w-2.5 h-2.5"></i> 주의 알림</span>
+                                <span class="text-[7px] text-slate-500 font-mono">11:58:30</span>
+                            </div>
+                            <div class="text-[9px] text-slate-200 truncate">장안공원 입구 인파 밀집도 '관심' 도달</div>
+                        </div>
+                        <div class="flex flex-col bg-emerald-900/20 border-l-[3px] border-emerald-500 p-1.5 rounded-r">
+                            <div class="flex justify-between items-center mb-0.5">
+                                <span class="text-[8px] text-emerald-400 font-bold flex items-center gap-1"><i
+                                        data-lucide="check-circle-2" class="w-2.5 h-2.5"></i> 시스템 정상</span>
+                                <span class="text-[7px] text-slate-500 font-mono">11:45:00</span>
+                            </div>
+                            <div class="text-[9px] text-slate-200 truncate">재난 예·경보시스템 일일 송출 통신 점검 완료</div>
+                        </div>
+                        <div class="flex flex-col bg-blue-900/20 border-l-[3px] border-blue-500 p-1.5 rounded-r">
+                            <div class="flex justify-between items-center mb-0.5">
+                                <span class="text-[8px] text-blue-400 font-bold flex items-center gap-1"><i
+                                        data-lucide="info" class="w-2.5 h-2.5"></i> 시스템 가동</span>
+                                <span class="text-[7px] text-slate-500 font-mono">11:32:12</span>
+                            </div>
+                            <div class="text-[9px] text-slate-200 truncate">하천 진입 통제 차단기(수원천) 원격 제어 성공</div>
+                        </div>
+                        <div class="flex flex-col bg-slate-800/40 border-l-[3px] border-slate-500 p-1.5 rounded-r">
+                            <div class="flex justify-between items-center mb-0.5">
+                                <span class="text-[8px] text-slate-400 font-bold flex items-center gap-1"><i
+                                        data-lucide="log-in" class="w-2.5 h-2.5"></i> 접속 알림</span>
+                                <span class="text-[7px] text-slate-500 font-mono">08:00:05</span>
+                            </div>
+                            <div class="text-[9px] text-slate-200 truncate">통합 관제 상황실 관리자 시스템 접속 (IP: 10.x.x)</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- System 2: 재난 통합 상황 전파 -->
+            <section class="glass-panel system-card relative">
+                <style>
+                    @keyframes tg-marquee {
+                        0% {
+                            transform: translateX(100%);
+                        }
+
+                        100% {
+                            transform: translateX(-150%);
+                        }
+                    }
+
+                    .tg-marquee-text {
+                        display: inline-block;
+                        animation: tg-marquee 12s linear infinite;
+                    }
+                </style>
+                <div class="panel-header">
+                    <span class="flex items-center gap-2"><i data-lucide="radio-tower" class="w-3 h-3 text-red-500"></i>
+                        재난 상황 전파 체계</span>
+                    <span class="text-[9px] bg-red-500/20 text-red-400 px-1 rounded font-bold animate-pulse">호우
+                        대응</span>
+                </div>
+                <div class="system-content p-[6px] flex flex-col gap-[6px]">
+
+                    <!-- 1. 재난 예·경보시스템 -->
+                    <div class="flex flex-col border border-slate-700/50 rounded bg-slate-900/50 p-2">
+                        <div class="flex justify-between items-center mb-1">
+                            <div class="flex items-center gap-1.5 text-blue-300 font-bold text-[10px]">
+                                <i data-lucide="mic-2" class="w-3.5 h-3.5"></i>
+                                <span>재난 예·경보시스템</span>
+                            </div>
+                            <span
+                                class="text-[8px] bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 px-1 rounded py-[1px]">정상
+                                142개소</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-1 mt-1">
+                            <div class="flex-1 bg-slate-800 rounded p-1.5 pl-2 relative overflow-hidden">
+                                <div class="absolute left-0 top-0 bottom-0 w-0.5 bg-blue-500"></div>
+                                <div class="text-[7.5px] text-slate-400 mb-[1px]">마지막 송출 (11:42)</div>
+                                <div class="text-[9px] text-slate-200 font-bold truncate pr-2">호우주의보 대피 긴급 안내</div>
+                            </div>
+                            <button
+                                class="bg-red-600/90 hover:bg-red-500 border border-red-500 text-white rounded text-[8px] px-2 h-full flex flex-col items-center justify-center gap-[2px] font-bold shadow-[0_0_8px_rgba(220,38,38,0.3)] transition-all flex-none">
+                                <i data-lucide="radio" class="w-3 h-3"></i> 방송 송출
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 2. 재난문자 전광판 -->
+                    <div class="flex flex-col border border-slate-700/50 rounded bg-slate-900/50 p-2">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <div class="flex items-center gap-1.5 text-yellow-400 font-bold text-[10px]">
+                                <i data-lucide="monitor-play" class="w-3.5 h-3.5"></i>
+                                <span>재난문자 전광판 <span
+                                        class="text-[8px] text-slate-500 font-normal ml-0.5">VMS</span></span>
+                            </div>
+                            <span
+                                class="text-[8px] bg-red-900/50 text-red-400 px-1 py-[1px] rounded border border-red-500/30 font-bold animate-pulse">송출
+                                중 (15개소)</span>
+                        </div>
+                        <div
+                            class="w-full bg-black border border-slate-700 rounded p-[2px] mb-1 relative overflow-hidden h-[22px] flex items-center shadow-inner">
+                            <div
+                                class="whitespace-nowrap font-black text-amber-500 text-[11px] drop-shadow-[0_0_5px_rgba(245,158,11,0.8)] tg-marquee-text tracking-widest leading-none pt-[1px]">
+                                [재난대책본부] 국지성 호우로 인해 하천 수위 상승중. 저지대 주민 대피 및 주변 도로 통제 요망.
+                            </div>
+                            <!-- LED Grid Overlay Effect -->
+                            <div class="absolute inset-0 pointer-events-none opacity-30"
+                                style="background-image: radial-gradient(#111 0.5px, transparent 0.5px); background-size: 2px 2px;">
+                            </div>
+                        </div>
+                        <div class="flex justify-between text-[7px] text-slate-400 px-1">
+                            <span>전체: 15기</span>
+                            <span>대기: 0기</span>
+                            <span>장애: <span class="text-red-400 font-bold">0</span>기</span>
+                        </div>
+                    </div>
+
+                    <!-- 3. 기상실황모니터링 -->
+                    <div class="flex flex-col border border-slate-700/50 rounded bg-slate-900/50 p-2 flex-1">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <div class="flex items-center gap-1.5 text-teal-300 font-bold text-[10px]">
+                                <i data-lucide="cloud-rain" class="w-3.5 h-3.5"></i>
+                                <span>기상실황모니터링 <span class="text-[8px] text-slate-500 font-normal">수원 관측소</span></span>
+                            </div>
+                            <span class="text-[7.5px] text-slate-500 font-mono">11:55 KST 기준</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-1.5 h-full">
+                            <!-- Temp / Rain -->
+                            <div
+                                class="flex flex-col items-center justify-center bg-slate-800/80 border border-slate-700/50 rounded p-1">
+                                <i data-lucide="cloud-lightning" class="w-5 h-5 text-yellow-400 mb-0.5"></i>
+                                <div class="text-[11px] font-black text-white">24.5°C</div>
+                                <div class="text-[7px] text-blue-300 font-bold mt-0.5 tracking-tighter">강수량 15.2mm/h
+                                </div>
+                            </div>
+                            <!-- Wind -->
+                            <div
+                                class="flex flex-col items-center justify-center bg-slate-800/80 border border-slate-700/50 rounded p-1">
+                                <i data-lucide="wind" class="w-5 h-5 text-teal-400 mb-0.5"></i>
+                                <div class="text-[9px] font-bold text-slate-200 mt-[1px]">북서풍</div>
+                                <div class="text-[8px] text-teal-300 font-bold mt-0.5">4.2 m/s</div>
+                            </div>
+                            <!-- Alert -->
+                            <div
+                                class="flex flex-col items-center justify-center bg-red-950/40 border border-red-500/30 rounded p-1 relative overflow-hidden">
+                                <div
+                                    class="absolute right-0 top-0 w-4 h-4 bg-red-500/20 rounded-bl-full flex items-center justify-center pt-0.5 pr-0.5">
+                                    <span class="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse"></span>
+                                </div>
+                                <div class="text-[9px] font-extrabold text-red-500 mb-1 leading-tight text-center">
+                                    호우<br>주의보</div>
+                                <div
+                                    class="text-[7px] text-slate-400 font-bold uppercase border-t border-red-500/20 pt-[2px] w-full text-center">
+                                    발효중</div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </section>
+
+            <!-- System 3: 하천 진입 차단 시스템 -->
+            <section class="glass-panel system-card">
+                <div class="panel-header">
+                    <span class="flex items-center gap-2"><i data-lucide="lock" class="w-3 h-3 text-emerald-400"></i> 하천
+                        진입 차단 시스템</span>
+                    <span class="text-[9px] font-bold">4개소</span>
+                </div>
+                <div class="system-content p-[6px]">
+                    <div class="grid grid-cols-2 grid-rows-2 gap-[6px] h-full">
+
+                        <!-- Card 1 -->
+                        <div
+                            class="flex flex-col items-center justify-between p-2 rounded-xl border border-slate-700/60 bg-slate-800/40 relative overflow-hidden shadow-sm h-full">
+                            <div class="absolute top-0 left-0 w-full h-[3px] bg-blue-500 rounded-t-xl opacity-90"></div>
+                            <div class="mt-1 text-[11px] font-bold text-slate-200">수원천1</div>
+                            <div class="flex-1 flex items-center justify-center my-1 w-full">
+                                <svg viewBox="0 0 50 50" class="w-12 h-12">
+                                    <rect x="18" y="36" width="14" height="4" rx="1.5" fill="#3b82f6" />
+                                    <rect x="21" y="24" width="8" height="13" fill="#3b82f6" />
+                                    <circle cx="25" cy="22" r="5" fill="#3b82f6" />
+                                    <circle cx="25" cy="22" r="2.5" fill="#1e293b" />
+                                    <g transform="rotate(-30, 25, 22)">
+                                        <rect x="25" y="19" width="22" height="6" rx="2" fill="#3b82f6" />
+                                        <rect x="30" y="19" width="3" height="6" fill="#bfdbfe" />
+                                        <rect x="37" y="19" width="3" height="6" fill="#bfdbfe" />
+                                        <rect x="44" y="19" width="3" height="6" fill="#bfdbfe" />
+                                    </g>
+                                </svg>
+                            </div>
+                            <div class="w-full text-center flex flex-col items-center gap-[2px] pb-[2px]">
+                                <div class="text-[8px] text-slate-400 font-mono tracking-tight">2026-03-19 11:12:15
+                                </div>
+                                <button
+                                    class="w-[90%] bg-red-900/40 hover:bg-red-600 border border-red-500/50 text-red-200 py-[3px] rounded text-[8px] font-bold transition-all flex items-center justify-center gap-1 active:scale-95"><i
+                                        data-lucide="lock" class="w-2.5 h-2.5"></i> 진입 차단</button>
+                            </div>
+                        </div>
+
+                        <!-- Card 2 -->
+                        <div
+                            class="flex flex-col items-center justify-between p-2 rounded-xl border border-slate-700/60 bg-slate-800/40 relative overflow-hidden shadow-sm h-full">
+                            <div class="absolute top-0 left-0 w-full h-[3px] bg-blue-500 rounded-t-xl opacity-90"></div>
+                            <div class="mt-1 text-[11px] font-bold text-slate-200">수원천2</div>
+                            <div class="flex-1 flex items-center justify-center my-1 w-full">
+                                <svg viewBox="0 0 50 50" class="w-12 h-12">
+                                    <rect x="18" y="36" width="14" height="4" rx="1.5" fill="#3b82f6" />
+                                    <rect x="21" y="24" width="8" height="13" fill="#3b82f6" />
+                                    <circle cx="25" cy="22" r="5" fill="#3b82f6" />
+                                    <circle cx="25" cy="22" r="2.5" fill="#1e293b" />
+                                    <g transform="rotate(-30, 25, 22)">
+                                        <rect x="25" y="19" width="22" height="6" rx="2" fill="#3b82f6" />
+                                        <rect x="30" y="19" width="3" height="6" fill="#bfdbfe" />
+                                        <rect x="37" y="19" width="3" height="6" fill="#bfdbfe" />
+                                        <rect x="44" y="19" width="3" height="6" fill="#bfdbfe" />
+                                    </g>
+                                </svg>
+                            </div>
+                            <div class="w-full text-center flex flex-col items-center gap-[2px] pb-[2px]">
+                                <div class="text-[8px] text-slate-400 font-mono tracking-tight">2026-03-19 11:25:07
+                                </div>
+                                <button
+                                    class="w-[90%] bg-red-900/40 hover:bg-red-600 border border-red-500/50 text-red-200 py-[3px] rounded text-[8px] font-bold transition-all flex items-center justify-center gap-1 active:scale-95"><i
+                                        data-lucide="lock" class="w-2.5 h-2.5"></i> 진입 차단</button>
+                            </div>
+                        </div>
+
+                        <!-- Card 3 -->
+                        <div
+                            class="flex flex-col items-center justify-between p-2 rounded-xl border border-slate-700/60 bg-slate-800/40 relative overflow-hidden shadow-sm h-full">
+                            <div class="absolute top-0 left-0 w-full h-[3px] bg-blue-500 rounded-t-xl opacity-90"></div>
+                            <div class="mt-1 text-[11px] font-bold text-slate-200">수원천3</div>
+                            <div class="flex-1 flex items-center justify-center my-1 w-full">
+                                <svg viewBox="0 0 50 50" class="w-12 h-12">
+                                    <rect x="18" y="36" width="14" height="4" rx="1.5" fill="#3b82f6" />
+                                    <rect x="21" y="24" width="8" height="13" fill="#3b82f6" />
+                                    <circle cx="25" cy="22" r="5" fill="#3b82f6" />
+                                    <circle cx="25" cy="22" r="2.5" fill="#1e293b" />
+                                    <g transform="rotate(-30, 25, 22)">
+                                        <rect x="25" y="19" width="22" height="6" rx="2" fill="#3b82f6" />
+                                        <rect x="30" y="19" width="3" height="6" fill="#bfdbfe" />
+                                        <rect x="37" y="19" width="3" height="6" fill="#bfdbfe" />
+                                        <rect x="44" y="19" width="3" height="6" fill="#bfdbfe" />
+                                    </g>
+                                </svg>
+                            </div>
+                            <div class="w-full text-center flex flex-col items-center gap-[2px] pb-[2px]">
+                                <div class="text-[8px] text-slate-400 font-mono tracking-tight">2025-07-29 04:56:41
+                                </div>
+                                <button
+                                    class="w-[90%] bg-red-900/40 hover:bg-red-600 border border-red-500/50 text-red-200 py-[3px] rounded text-[8px] font-bold transition-all flex items-center justify-center gap-1 active:scale-95"><i
+                                        data-lucide="lock" class="w-2.5 h-2.5"></i> 진입 차단</button>
+                            </div>
+                        </div>
+
+                        <!-- Card 4 -->
+                        <div
+                            class="flex flex-col items-center justify-between p-2 rounded-xl border border-slate-700/60 bg-slate-800/40 relative overflow-hidden shadow-sm h-full">
+                            <div class="absolute top-0 left-0 w-full h-[3px] bg-blue-500 rounded-t-xl opacity-90"></div>
+                            <div class="mt-1 text-[11px] font-bold text-slate-200">수원천4</div>
+                            <div class="flex-1 flex items-center justify-center my-1 w-full">
+                                <svg viewBox="0 0 50 50" class="w-12 h-12">
+                                    <rect x="18" y="36" width="14" height="4" rx="1.5" fill="#3b82f6" />
+                                    <rect x="21" y="24" width="8" height="13" fill="#3b82f6" />
+                                    <circle cx="25" cy="22" r="5" fill="#3b82f6" />
+                                    <circle cx="25" cy="22" r="2.5" fill="#1e293b" />
+                                    <g transform="rotate(-30, 25, 22)">
+                                        <rect x="25" y="19" width="22" height="6" rx="2" fill="#3b82f6" />
+                                        <rect x="30" y="19" width="3" height="6" fill="#bfdbfe" />
+                                        <rect x="37" y="19" width="3" height="6" fill="#bfdbfe" />
+                                        <rect x="44" y="19" width="3" height="6" fill="#bfdbfe" />
+                                    </g>
+                                </svg>
+                            </div>
+                            <div class="w-full text-center flex flex-col items-center gap-[2px] pb-[2px]">
+                                <div class="text-[8px] text-slate-400 font-mono tracking-tight">2026-03-19 12:06:08
+                                </div>
+                                <button
+                                    class="w-[90%] bg-red-900/40 hover:bg-red-600 border border-red-500/50 text-red-200 py-[3px] rounded text-[8px] font-bold transition-all flex items-center justify-center gap-1 active:scale-95"><i
+                                        data-lucide="lock" class="w-2.5 h-2.5"></i> 진입 차단</button>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </section>
+
+            <section class="glass-panel system-card">
+                <div class="panel-header">
+                    <span class="flex items-center gap-2"><i data-lucide="shield-alert"
+                            class="w-3 h-3 text-red-500"></i> 지하차도 펌프 제어 시스템</span>
+                    <span class="text-[9px] font-bold">4개소 모니터링</span>
+                </div>
+                <div class="system-content p-[2px]">
+                    <div class="grid grid-cols-2 grid-rows-2 gap-[2px] h-full">
+                        <!-- 1: 목감 지하차도 -->
+                        <div
+                            class="flex flex-col border border-slate-700/50 rounded bg-slate-900/40 relative overflow-hidden">
+                            <div
+                                class="bg-blue-900/40 border-b border-blue-500/30 px-1 py-[2px] flex justify-between items-center text-[9px] font-bold text-blue-100">
+                                <span class="truncate">[1] 목감 지하차도</span>
+                                <div class="flex items-center gap-1 flex-none">
+                                    <span
+                                        class="bg-blue-500/20 text-blue-300 px-[3px] rounded text-[7px] border border-blue-500/20">자동운영</span>
+                                    <i data-lucide="settings"
+                                        class="w-2.5 h-2.5 text-slate-400 cursor-pointer hover:text-white"></i>
+                                </div>
+                            </div>
+                            <div
+                                class="flex-none h-12 bg-[#0c0c0c] relative border-b border-slate-800 flex items-center justify-center overflow-hidden">
+                                <span class="absolute top-0.5 left-1 text-[6px] text-white/50 font-mono">2026-03-19
+                                    11:50</span>
+                                <span
+                                    class="absolute bottom-0.5 right-0.5 bg-red-600 border border-red-500 text-white px-[3px] text-[5px] font-bold rounded">LIVE
+                                    10분</span>
+                                <span class="absolute bottom-0.5 left-1 text-[6px] text-white/50 font-mono">2-1</span>
+                                <i data-lucide="video" class="w-4 h-4 text-slate-700"></i>
+                            </div>
+                            <div class="flex-1 flex px-[3px] py-[2px] gap-[3px] items-stretch">
+                                <div class="w-8 flex flex-col justify-between border-r border-slate-700/50 pr-[3px]">
+                                    <div class="bg-blue-600 text-white w-full text-center rounded-sm text-[6px]">초음파
+                                    </div>
+                                    <div
+                                        class="flex-1 w-full border border-slate-500 rounded-b-md relative overflow-hidden bg-slate-950 mt-[1px]">
+                                        <div class="absolute bottom-0 left-0 right-0 bg-blue-500/60"
+                                            style="height: 25%"></div>
+                                        <div
+                                            class="absolute inset-0 flex items-center justify-center font-bold text-[7px] font-mono shadow-black drop-shadow-md">
+                                            2.15m</div>
+                                    </div>
+                                    <div
+                                        class="bg-blue-500/80 text-white w-full text-center rounded-[2px] text-[6px] py-[1px] mt-[2px]">
+                                        정상(1)</div>
+                                </div>
+                                <div
+                                    class="flex-1 grid grid-cols-2 grid-rows-2 gap-[2px] items-center justify-items-center">
+                                    <div class="flex flex-col items-center w-full">
+                                        <i data-lucide="fan" class="w-3 h-3 text-slate-500"></i>
+                                        <span
+                                            class="bg-slate-700 text-slate-400 text-[6px] px-1 rounded-[2px] w-[90%] text-center mt-[1px]">정지</span>
+                                    </div>
+                                    <div class="flex flex-col items-center w-full">
+                                        <i data-lucide="fan" class="w-3 h-3 text-slate-500"></i>
+                                        <span
+                                            class="bg-slate-700 text-slate-400 text-[6px] px-1 rounded-[2px] w-[90%] text-center mt-[1px]">정지</span>
+                                    </div>
+                                    <div class="flex flex-col items-center w-full">
+                                        <i data-lucide="fan" class="w-3 h-3 text-slate-500"></i>
+                                        <span
+                                            class="bg-slate-700 text-slate-400 text-[6px] px-1 rounded-[2px] w-[90%] text-center mt-[1px]">정지</span>
+                                    </div>
+                                    <div class="flex flex-col items-center w-full">
+                                        <i data-lucide="fan" class="w-3 h-3 text-slate-500"></i>
+                                        <span
+                                            class="bg-slate-700 text-slate-400 text-[6px] px-1 rounded-[2px] w-[90%] text-center mt-[1px]">정지</span>
+                                    </div>
+                                </div>
+                                <div
+                                    class="w-10 flex flex-col justify-center border-l border-slate-700/50 pl-[3px] gap-[2px]">
+                                    <div class="text-center">
+                                        <div class="text-[6px] text-blue-300 mb-[1px]">시청방향</div>
+                                        <div
+                                            class="border border-slate-600 rounded-sm text-[5px] bg-slate-800 text-slate-300 w-full inline-block py-[1px]">
+                                            침수정상</div>
+                                    </div>
+                                    <div class="text-center">
+                                        <div class="text-[6px] text-blue-300 mb-[1px]">광명방향</div>
+                                        <div
+                                            class="border border-slate-600 rounded-sm text-[5px] bg-slate-800 text-slate-300 w-full inline-block py-[1px]">
+                                            침수정상</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 2: 정자 지하차도 -->
+                        <div
+                            class="flex flex-col border border-slate-700/50 rounded bg-slate-900/40 relative overflow-hidden">
+                            <div
+                                class="bg-blue-900/40 border-b border-blue-500/30 px-1 py-[2px] flex justify-between items-center text-[9px] font-bold text-blue-100">
+                                <span class="truncate">[2] 정자 지하차도</span>
+                                <div class="flex items-center gap-1 flex-none">
+                                    <span
+                                        class="bg-blue-500/20 text-blue-300 px-[3px] rounded text-[7px] border border-blue-500/20">자동운영</span>
+                                    <i data-lucide="settings"
+                                        class="w-2.5 h-2.5 text-slate-400 cursor-pointer hover:text-white"></i>
+                                </div>
+                            </div>
+                            <div
+                                class="flex-none h-12 bg-[#0c0c0c] relative border-b border-slate-800 flex items-center justify-center overflow-hidden">
+                                <span class="absolute top-0.5 left-1 text-[6px] text-white/50 font-mono">2026-03-19
+                                    11:51</span>
+                                <span
+                                    class="absolute bottom-0.5 right-0.5 bg-red-600 border border-red-500 text-white px-[3px] text-[5px] font-bold rounded">LIVE</span>
+                                <span class="absolute bottom-0.5 left-1 text-[6px] text-white/50 font-mono">2-2</span>
+                                <i data-lucide="video" class="w-4 h-4 text-slate-700"></i>
+                            </div>
+                            <div class="flex-1 flex px-[3px] py-[2px] gap-[3px] items-stretch">
+                                <div class="w-8 flex flex-col justify-between border-r border-slate-700/50 pr-[3px]">
+                                    <div class="bg-blue-600 text-white w-full text-center rounded-sm text-[6px]">초음파
+                                    </div>
+                                    <div
+                                        class="flex-1 w-full border border-slate-500 rounded-b-md relative overflow-hidden bg-slate-950 mt-[1px]">
+                                        <div class="absolute bottom-0 left-0 right-0 bg-blue-500/60"
+                                            style="height: 15%"></div>
+                                        <div
+                                            class="absolute inset-0 flex items-center justify-center font-bold text-[7px] font-mono shadow-black drop-shadow-md">
+                                            1.10m</div>
+                                    </div>
+                                    <div
+                                        class="bg-blue-500/80 text-white w-full text-center rounded-[2px] text-[6px] py-[1px] mt-[2px]">
+                                        정상(1)</div>
+                                </div>
+                                <div
+                                    class="flex-1 grid grid-cols-2 grid-rows-2 gap-[2px] items-center justify-items-center">
+                                    <div class="flex flex-col items-center w-full">
+                                        <i data-lucide="fan" class="w-3 h-3 text-slate-500"></i>
+                                        <span
+                                            class="bg-slate-700 text-slate-400 text-[6px] px-1 rounded-[2px] w-[90%] text-center mt-[1px]">정지</span>
+                                    </div>
+                                    <div class="flex flex-col items-center w-full">
+                                        <i data-lucide="fan" class="w-3 h-3 text-slate-500"></i>
+                                        <span
+                                            class="bg-slate-700 text-slate-400 text-[6px] px-1 rounded-[2px] w-[90%] text-center mt-[1px]">정지</span>
+                                    </div>
+                                    <div class="flex flex-col items-center w-full">
+                                        <i data-lucide="fan" class="w-3 h-3 text-slate-500"></i>
+                                        <span
+                                            class="bg-slate-700 text-slate-400 text-[6px] px-1 rounded-[2px] w-[90%] text-center mt-[1px]">정지</span>
+                                    </div>
+                                    <div class="flex flex-col items-center w-full">
+                                        <i data-lucide="fan" class="w-3 h-3 text-slate-500"></i>
+                                        <span
+                                            class="bg-slate-700 text-slate-400 text-[6px] px-1 rounded-[2px] w-[90%] text-center mt-[1px]">정지</span>
+                                    </div>
+                                </div>
+                                <div
+                                    class="w-10 flex flex-col justify-center border-l border-slate-700/50 pl-[3px] gap-[2px]">
+                                    <div class="text-center">
+                                        <div class="text-[6px] text-blue-300 mb-[1px]">시청방향</div>
+                                        <div
+                                            class="border border-slate-600 rounded-sm text-[5px] bg-slate-800 text-slate-300 w-full inline-block py-[1px]">
+                                            침수정상</div>
+                                    </div>
+                                    <div class="text-center">
+                                        <div class="text-[6px] text-blue-300 mb-[1px]">광명방향</div>
+                                        <div
+                                            class="border border-slate-600 rounded-sm text-[5px] bg-slate-800 text-slate-300 w-full inline-block py-[1px]">
+                                            침수정상</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 3: 영화 지하차도 -->
+                        <div
+                            class="flex flex-col border border-slate-700/50 rounded bg-slate-900/40 relative overflow-hidden">
+                            <div
+                                class="bg-blue-900/40 border-b border-blue-500/30 px-1 py-[2px] flex justify-between items-center text-[9px] font-bold text-blue-100">
+                                <span class="truncate">[3] 영화 지하차도</span>
+                                <div class="flex items-center gap-1 flex-none">
+                                    <span
+                                        class="bg-blue-500/20 text-blue-300 px-[3px] rounded text-[7px] border border-blue-500/20">자동운영</span>
+                                    <i data-lucide="settings"
+                                        class="w-2.5 h-2.5 text-slate-400 cursor-pointer hover:text-white"></i>
+                                </div>
+                            </div>
+                            <div
+                                class="flex-none h-12 bg-[#0c0c0c] relative border-b border-slate-800 flex items-center justify-center overflow-hidden">
+                                <span class="absolute top-0.5 left-1 text-[6px] text-white/50 font-mono">2026-03-19
+                                    11:51</span>
+                                <span
+                                    class="absolute bottom-0.5 right-0.5 bg-red-600 border border-red-500 text-white px-[3px] text-[5px] font-bold rounded">LIVE</span>
+                                <span class="absolute bottom-0.5 left-1 text-[6px] text-white/50 font-mono">2-3</span>
+                                <i data-lucide="video" class="w-4 h-4 text-slate-700"></i>
+                            </div>
+                            <div class="flex-1 flex px-[3px] py-[2px] gap-[3px] items-stretch">
+                                <div class="w-8 flex flex-col justify-between border-r border-slate-700/50 pr-[3px]">
+                                    <div class="bg-blue-600 text-white w-full text-center rounded-sm text-[6px]">초음파
+                                    </div>
+                                    <div
+                                        class="flex-1 w-full border border-slate-500 rounded-b-md relative overflow-hidden bg-slate-950 mt-[1px]">
+                                        <div class="absolute bottom-0 left-0 right-0 bg-blue-500/60"
+                                            style="height: 10%"></div>
+                                        <div
+                                            class="absolute inset-0 flex items-center justify-center font-bold text-[7px] font-mono shadow-black drop-shadow-md">
+                                            0.45m</div>
+                                    </div>
+                                    <div
+                                        class="bg-blue-500/80 text-white w-full text-center rounded-[2px] text-[6px] py-[1px] mt-[2px]">
+                                        정상(1)</div>
+                                </div>
+                                <div
+                                    class="flex-1 grid grid-cols-2 grid-rows-2 gap-[2px] items-center justify-items-center">
+                                    <div class="flex flex-col items-center w-full">
+                                        <i data-lucide="fan" class="w-3 h-3 text-slate-500"></i>
+                                        <span
+                                            class="bg-slate-700 text-slate-400 text-[6px] px-1 rounded-[2px] w-[90%] text-center mt-[1px]">정지</span>
+                                    </div>
+                                    <div class="flex flex-col items-center w-full">
+                                        <i data-lucide="fan" class="w-3 h-3 text-slate-500"></i>
+                                        <span
+                                            class="bg-slate-700 text-slate-400 text-[6px] px-1 rounded-[2px] w-[90%] text-center mt-[1px]">정지</span>
+                                    </div>
+                                    <div class="flex flex-col items-center w-full">
+                                        <i data-lucide="fan" class="w-3 h-3 text-slate-500"></i>
+                                        <span
+                                            class="bg-slate-700 text-slate-400 text-[6px] px-1 rounded-[2px] w-[90%] text-center mt-[1px]">정지</span>
+                                    </div>
+                                    <div class="flex flex-col items-center w-full">
+                                        <i data-lucide="fan" class="w-3 h-3 text-slate-500"></i>
+                                        <span
+                                            class="bg-slate-700 text-slate-400 text-[6px] px-1 rounded-[2px] w-[90%] text-center mt-[1px]">정지</span>
+                                    </div>
+                                </div>
+                                <div
+                                    class="w-10 flex flex-col justify-center border-l border-slate-700/50 pl-[3px] gap-[2px]">
+                                    <div class="text-center">
+                                        <div class="text-[6px] text-blue-300 mb-[1px]">시청방향</div>
+                                        <div
+                                            class="border border-slate-600 rounded-sm text-[5px] bg-slate-800 text-slate-300 w-full inline-block py-[1px]">
+                                            침수정상</div>
+                                    </div>
+                                    <div class="text-center">
+                                        <div class="text-[6px] text-blue-300 mb-[1px]">광명방향</div>
+                                        <div
+                                            class="border border-slate-600 rounded-sm text-[5px] bg-slate-800 text-slate-300 w-full inline-block py-[1px]">
+                                            침수정상</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 4: 화서 지하차도 (ALARM) -->
+                        <div
+                            class="flex flex-col border border-red-700/80 rounded bg-red-950/40 relative overflow-hidden ring-1 ring-red-500/50">
+                            <div
+                                class="bg-red-900/60 border-b border-red-500/50 px-1 py-[2px] flex justify-between items-center text-[9px] font-bold text-red-100">
+                                <span class="truncate">[4] 화서 지하차도</span>
+                                <div class="flex items-center gap-1 flex-none">
+                                    <span
+                                        class="bg-red-500/20 text-red-300 px-[3px] rounded text-[7px] border border-red-500/20 animate-pulse">긴급제어</span>
+                                    <i data-lucide="settings"
+                                        class="w-2.5 h-2.5 text-red-400 cursor-pointer hover:text-white"></i>
+                                </div>
+                            </div>
+                            <div
+                                class="flex-none h-12 bg-[#0c0c0c] relative border-b border-red-900/50 flex items-center justify-center overflow-hidden">
+                                <span class="absolute top-0.5 left-1 text-[6px] text-white/50 font-mono">2026-03-19
+                                    11:51</span>
+                                <span
+                                    class="absolute bottom-0.5 right-0.5 bg-red-600 border border-red-500 text-white px-[3px] text-[5px] font-bold rounded animate-pulse">LIVE
+                                    ERROR</span>
+                                <span class="absolute bottom-0.5 left-1 text-[6px] text-white/50 font-mono">2-4</span>
+                                <i data-lucide="video-off" class="w-4 h-4 text-red-500/50"></i>
+                            </div>
+                            <div class="flex-1 flex px-[3px] py-[2px] gap-[3px] items-stretch">
+                                <div class="w-8 flex flex-col justify-between border-r border-slate-700/50 pr-[3px]">
+                                    <div class="bg-red-600 text-white w-full text-center rounded-sm text-[6px]">초음파
+                                    </div>
+                                    <div
+                                        class="flex-1 w-full border border-red-500/50 rounded-b-md relative overflow-hidden bg-slate-950 mt-[1px]">
+                                        <div class="absolute bottom-0 left-0 right-0 bg-red-500/80 animate-pulse"
+                                            style="height: 90%"></div>
+                                        <div
+                                            class="absolute inset-0 flex items-center justify-center font-bold text-[7px] font-mono shadow-black drop-shadow-md text-red-100">
+                                            3.80m</div>
+                                    </div>
+                                    <div
+                                        class="bg-red-500 text-white w-full text-center rounded-[2px] text-[6px] py-[1px] mt-[2px] font-bold animate-pulse">
+                                        위험(4)</div>
+                                </div>
+                                <div
+                                    class="flex-1 grid grid-cols-2 grid-rows-2 gap-[2px] items-center justify-items-center">
+                                    <div class="flex flex-col items-center w-full">
+                                        <i data-lucide="fan" class="w-3 h-3 text-emerald-400 animate-spin"
+                                            style="animation-duration: 0.5s;"></i>
+                                        <span
+                                            class="bg-emerald-600 text-white font-bold text-[6px] px-1 rounded-[2px] w-[90%] text-center mt-[1px]">가동</span>
+                                    </div>
+                                    <div class="flex flex-col items-center w-full">
+                                        <i data-lucide="fan" class="w-3 h-3 text-emerald-400 animate-spin"
+                                            style="animation-duration: 0.5s;"></i>
+                                        <span
+                                            class="bg-emerald-600 text-white font-bold text-[6px] px-1 rounded-[2px] w-[90%] text-center mt-[1px]">가동</span>
+                                    </div>
+                                    <div class="flex flex-col items-center w-full">
+                                        <i data-lucide="fan" class="w-3 h-3 text-slate-500"></i>
+                                        <span
+                                            class="bg-slate-700 text-slate-400 text-[6px] px-1 rounded-[2px] w-[90%] text-center mt-[1px]">정지</span>
+                                    </div>
+                                    <div class="flex flex-col items-center w-full">
+                                        <i data-lucide="fan" class="w-3 h-3 text-slate-500"></i>
+                                        <span
+                                            class="bg-slate-700 text-slate-400 text-[6px] px-1 rounded-[2px] w-[90%] text-center mt-[1px]">정지</span>
+                                    </div>
+                                </div>
+                                <div
+                                    class="w-10 flex flex-col justify-center border-l border-slate-700/50 pl-[3px] gap-[2px]">
+                                    <div class="text-center">
+                                        <div class="text-[6px] text-red-300 mb-[1px]">시청방향</div>
+                                        <div
+                                            class="border border-red-600 rounded-sm text-[5px] bg-red-900 text-red-100 font-bold w-full inline-block py-[1px]">
+                                            통제중</div>
+                                    </div>
+                                    <div class="text-center">
+                                        <div class="text-[6px] text-red-300 mb-[1px]">광명방향</div>
+                                        <div
+                                            class="border border-red-600 rounded-sm text-[5px] bg-red-900 text-red-100 font-bold w-full inline-block py-[1px]">
+                                            통제중</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- System 5 & 1 Split Grid -->
+            <div class="flex flex-col gap-[8px] h-full overflow-hidden">
+                <!-- Top Half: 인파관리 시스템 (AI) -->
+                <section class="glass-panel flex-1 flex flex-col min-h-0">
+                    <div class="panel-header">
+                        <span class="flex items-center gap-2"><i data-lucide="user-check"
+                                class="w-3 h-3 text-yellow-400"></i> 인파관리 (AI)</span>
+                        <span class="text-[8px] font-bold text-slate-500">28 CAM</span>
+                    </div>
+                    <div class="system-content custom-scrollbar p-1.5">
+                        <div class="space-y-1.5">
+                            <div class="flex items-end justify-between px-1">
+                                <div class="text-lg font-black text-yellow-400 tracking-tighter leading-none">1,204
+                                    <span class="text-[8px] font-normal text-slate-500">PEOPLE</span>
+                                </div>
+                                <div class="text-[7px] text-emerald-400 mb-0.5">NORMAL DENSITY</div>
+                            </div>
+                            <div class="h-10 bg-black/40 rounded p-1 overflow-hidden flex items-end gap-[2px]">
+                                <div class="bg-blue-500/50 w-full" style="height: 40%"></div>
+                                <div class="bg-blue-500/50 w-full" style="height: 60%"></div>
+                                <div class="bg-blue-500/50 w-full" style="height: 45%"></div>
+                                <div class="bg-blue-500/50 w-full" style="height: 80%"></div>
+                                <div class="bg-yellow-500/70 w-full" style="height: 90%"></div>
+                                <div class="bg-blue-500/50 w-full" style="height: 50%"></div>
+                                <div class="bg-blue-500/50 w-full" style="height: 40%"></div>
+                            </div>
+                            <div class="bg-slate-800/50 p-1.5 rounded">
+                                <div class="flex justify-between text-[8px] mb-1">
+                                    <span>장안공원 입구</span>
+                                    <span class="text-yellow-400 font-bold">관심</span>
+                                </div>
+                                <div class="w-full h-1 bg-slate-900 rounded-full overflow-hidden">
+                                    <div class="h-full bg-yellow-500" style="width: 72%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Bottom Half: 수위제어 시스템 (Moved) -->
+                <section class="glass-panel flex-1 flex flex-col min-h-0">
+                    <div class="panel-header">
+                        <span class="flex items-center gap-2"><i data-lucide="waves" class="w-3 h-3 text-blue-400"></i>
+                            수위제어 시스템</span>
+                        <span class="text-[8px] bg-blue-500/20 text-blue-400 px-1 rounded font-bold">운영중</span>
+                    </div>
+                    <div class="system-content custom-scrollbar p-1.5">
+                        <div class="flex flex-col gap-1.5">
+                            <div class="bg-slate-800/50 p-1.5 rounded border border-white/5">
+                                <div class="flex justify-between items-center mb-1">
+                                    <span class="text-[9px] text-slate-400">화서지하차도 수위</span>
+                                    <span class="text-[10px] font-bold text-blue-400">1.24m</span>
+                                </div>
+                                <div class="w-full h-1 bg-slate-900 rounded-full overflow-hidden">
+                                    <div class="h-full bg-blue-500" style="width: 45%"></div>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <div class="bg-slate-800/50 py-1 rounded text-center">
+                                    <div class="text-[8px] text-slate-500 mb-0.5">배수펌프 A</div>
+                                    <div class="text-[9px] font-bold text-emerald-500 italic leading-none">ON</div>
+                                </div>
+                                <div class="bg-slate-800/50 py-1 rounded text-center">
+                                    <div class="text-[8px] text-slate-500 mb-0.5">배수펌프 B</div>
+                                    <div class="text-[9px] font-bold text-slate-400 leading-none">OFF</div>
+                                </div>
+                            </div>
+                            <button
+                                class="w-full bg-slate-700 hover:bg-slate-600 py-[3px] rounded text-[9px] font-bold transition-colors">제어</button>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        lucide.createIcons();
+
+        // 1. Clock
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock').textContent = now.getFullYear() + "-" +
+                String(now.getMonth() + 1).padStart(2, '0') + "-" +
+                String(now.getDate()).padStart(2, '0') + " " +
+                now.toLocaleTimeString('ko-KR', { hour12: false });
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // 2. 16CH Video Grid
+        const videoGrid = document.getElementById('video-grid');
+        for (let i = 1; i <= 16; i++) {
+            const div = document.createElement('div');
+            div.className = "video-box";
+            div.innerHTML = `<span class="video-tag">CH ${String(i).padStart(2, '0')}</span>`;
+            videoGrid.appendChild(div);
+        }
+
+        // 3. PTT Channels
+        const pttList = document.getElementById('ptt-list');
+        const pttData = [
+            { name: "종합상황실 (메인)", id: "HQ-01", active: true },
+            { name: "수원시 장안구 상황반", id: "JA-01", active: false },
+            { name: "수질하천과 현장대응팀", id: "RIVER-02", active: true },
+            { name: "건설정책과 긴급반", id: "CONST-04", active: false },
+            { name: "스마트도시 관제팀", id: "SMART-01", active: false },
+            { name: "경기소방 지원 채널", id: "FIRE-119", active: false }
+        ];
+        pttData.forEach(ch => {
+            const div = document.createElement('div');
+            div.className = `flex justify-between items-center p-2 rounded transition-colors cursor-pointer ${ch.active ? 'bg-blue-600/20 border border-blue-500/30' : 'bg-slate-800/40 border border-slate-700/50'}`;
+            div.innerHTML = `
+            <div class="flex items-center gap-2">
+                <i data-lucide="${ch.active ? 'mic' : 'mic-off'}" class="w-3 h-3 ${ch.active ? 'text-blue-400' : 'text-slate-600'}"></i>
+                <div class="text-[10px] font-bold">${ch.name}</div>
+            </div>
+            <span class="text-[8px] opacity-40 font-mono">${ch.id}</span>
+        `;
+            pttList.appendChild(div);
+        });
+
+        // 4. Three.js Digital Twin
+        function initThree() {
+            const container = document.getElementById('digital-twin-viewport');
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x020617);
+            const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1500);
+            const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            container.appendChild(renderer.domElement);
+
+            const grid = new THREE.GridHelper(1000, 50, 0x1e293b, 0x0f172a);
+            scene.add(grid);
+
+            const city = new THREE.Group();
+            for (let i = 0; i < 200; i++) {
+                const h = Math.random() * 25 + 3;
+                const w = Math.random() * 6 + 4;
+                const geo = new THREE.BoxGeometry(w, h, w);
+                const mat = new THREE.MeshPhongMaterial({
+                    color: 0x1e40af,
+                    emissive: 0x1d4ed8,
+                    emissiveIntensity: 0.1,
+                    transparent: true,
+                    opacity: 0.8
+                });
+                const b = new THREE.Mesh(geo, mat);
+                b.position.set((Math.random() - 0.5) * 600, h / 2, (Math.random() - 0.5) * 600);
+                city.add(b);
+            }
+            scene.add(city);
+            scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+            const light = new THREE.DirectionalLight(0x3b82f6, 1);
+            light.position.set(50, 100, 50);
+            scene.add(light);
+
+            camera.position.set(200, 150, 200);
+            camera.lookAt(0, 0, 0);
+
+            function animate() {
+                requestAnimationFrame(animate);
+                city.rotation.y += 0.0003;
+                renderer.render(scene, camera);
+            }
+            animate();
+
+            window.addEventListener('resize', () => {
+                camera.aspect = container.clientWidth / container.clientHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(container.clientWidth, container.clientHeight);
+            });
+        }
+
+        // 5. Map
+        function initMap() {
+            const map = L.map('map', { zoomControl: false }).setView([37.2845, 127.011], 14);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+            L.circleMarker([37.2845, 127.011], { radius: 8, color: '#ef4444', fillOpacity: 0.8, weight: 2 }).addTo(map).bindPopup("수원 화성 상황 구역");
+
+            setTimeout(() => { map.invalidateSize(); }, 200);
+        }
+
+        window.onload = function () {
+            initThree();
+            initMap();
+            lucide.createIcons();
+        };
+    </script>
+</body>
+
+</html>
